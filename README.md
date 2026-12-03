@@ -290,3 +290,4 @@ https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 Copyright © 1998 – 2026 Exponential Foundation and 7x (se7enx.com). All rights reserved unless otherwise noted.
 Exponential Platform Legacy is Open Source software released under the GNU GPL v2 or any later version.
 
+**Official status:** Official Community Project for Exponential 6. Usable with Exponential 6 after review; not yet in the App Store.

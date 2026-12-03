@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <software>
+    <metadata>
+        <name>sevenx_exponential_platform_v5_database_translator</name>
+        <version>1.0.0</version>
+        <status>community</status>
+        <copyright>Copyright (C) the original authors; Copyright (C) 2026 7x</copyright>
+        <license>see the LICENSE file</license>
+        <info_url>https://github.com/se7enxweb/sevenx_exponential_platform_v5_database_translator</info_url>
+    </metadata>
     <dependencies>
     </dependencies>
 </software>
