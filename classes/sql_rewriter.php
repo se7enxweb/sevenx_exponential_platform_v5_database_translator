@@ -250,6 +250,16 @@ class QueryTranslatorSQLRewriter
     private static $datatypeReverseMap = null;
 
     /**
+     * The Platform table that serves a legacy table name, or the name unchanged when the
+     * legacy table has no Platform counterpart.
+     */
+    public static function platformTableName( $legacyTable )
+    {
+        $key = strtolower( (string)$legacyTable );
+        return isset( self::$tableMap[$key] ) ? self::$tableMap[$key] : (string)$legacyTable;
+    }
+
+    /**
      * Rewrite legacy eZ Publish table and column names in a SQL string.
      *
      * Five passes, in order:

@@ -64,4 +64,45 @@ class QueryTranslatorDriverPostgreSQLDB extends eZPostgreSQLDB
 
         return $result;
     }
+
+    /**
+     * {@inheritdoc}
+     *
+     * The legacy kernel asks for the id of the row it just inserted with currval() on the
+     * sequence "<legacy table>_<column>_seq". The row went to the Platform table, whose
+     * column is fed by the Platform's own sequence, so the sequence is looked up on the
+     * Platform table (pg_get_serial_sequence). Falls back to the legacy name when the
+     * Platform column has no owned sequence.
+     */
+    function lastSerialID( $table = false, $column = 'id' )
+    {
+        if ( $table !== false && $this->isConnected() )
+        {
+            $platformTable = QueryTranslatorSQLRewriter::platformTableName( $table );
+            if ( $platformTable !== $table )
+            {
+                $result = @pg_query_params( $this->DBConnection,
+                                            'SELECT currval( pg_get_serial_sequence( $1, $2 ) )',
+                                            array( $platformTable, $column ) );
+                if ( $result )
+                {
+                    $row = pg_fetch_row( $result, 0 );
+                    if ( $row !== false && $row[0] !== null )
+                        return (int)$row[0];
+                }
+            }
+        }
+        return parent::lastSerialID( $table, $column );
+    }
+
+    /**
+     * {@inheritdoc}
+     *
+     * PostgreSQL's built-in md5() (hexadecimal, like the legacy driver's
+     * encode(digest(..., 'md5'), 'hex')), so the Platform database needs no pgcrypto.
+     */
+    function md5( $str )
+    {
+        return " md5( $str ) ";
+    }
 }
