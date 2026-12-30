@@ -275,6 +275,8 @@ ln -s ../../src/ezpublish_legacy/sevenx_exponential_platform_v5_database_transla
 
 ## COPYRIGHT
 
+Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+
 Copyright (C) 1998 - 2026 7x (formerly Brookins Consulting). All rights reserved.
 
 ## LICENSE
