@@ -142,7 +142,7 @@ class QueryTranslatorSQLRewriter
      *
      * These column names are specific enough that replacing them everywhere
      * in SQL is safe — they do not appear as different-meaning columns in
-     * any of the renamed tables.
+     * any of the renamed tables. The tables of $keptColumns are the exception.
      *
      * contentclass_id            => content_type_id
      * contentclassattribute_id   => content_type_field_definition_id
@@ -158,6 +158,18 @@ class QueryTranslatorSQLRewriter
 
     /** @var string|null Cached regex built from $columnMap keys */
     private static $columnPattern = null;
+
+    /**
+     * Columns of tables with one name and one structure in the database of Exponential and in that of the Platform.
+     * They hold the languages from the 63rd on, and both kernels write them. Their columns keep their names, also
+     * in a statement with a renamed table next to them.
+     *
+     * @var array<string, string[]>
+     */
+    private static $keptColumns = [
+        'exp_class_translation'   => [ 'contentclass_id', 'contentclass_version' ],
+        'exp_content_translation' => [ 'version' ],
+    ];
 
     /**
      * Table-qualified 'version' renames for mixed-table queries.
@@ -311,7 +323,7 @@ class QueryTranslatorSQLRewriter
         }
 
         return preg_replace_callback(
-            "/\x00(\d+)\x00/",
+            '/\x00(\d+)\x00/',
             function ( $m ) use ( $literals ) { return self::rewriteLiteral( $literals[ (int)$m[1] ] ); },
             $code
         );
@@ -382,6 +394,10 @@ class QueryTranslatorSQLRewriter
             $sql
         );
 
+        // The columns of these tables are out of the way until all passes are done.
+        $kept = array();
+        $sql = self::hideKeptColumns( $sql, $kept );
+
         // Pass 2: safe global column renames.
         $columnMap = self::$columnMap;
         $sql = preg_replace_callback(
@@ -439,7 +455,124 @@ class QueryTranslatorSQLRewriter
         // Pass 5 (datatype identifier literals, 'ezstring' → 'ibexa_string', so WHERE/IN clauses
         // that filter by data_type_string still match) is done per literal in rewriteLiteral().
 
-        return $sql;
+        return $kept ? strtr( $sql, $kept ) : $sql;
+    }
+
+    /**
+     * Puts placeholders in the place of the columns of $keptColumns.
+     *
+     * A column with the name or the alias of a table belongs to that table. One without belongs to the table of its
+     * own SELECT: with a second table that has the same column, the statement would be ambiguous for the database.
+     *
+     * @param  string                $sql  a statement whose string literals are replaced by placeholders
+     * @param  array<string, string> $kept gets the column of each placeholder
+     * @return string
+     */
+    private static function hideKeptColumns( $sql, array &$kept )
+    {
+        $tables = array();
+        foreach ( self::$keptColumns as $table => $columns )
+        {
+            if ( stripos( $sql, $table ) !== false )
+            {
+                $tables[$table] = $columns;
+            }
+        }
+        if ( !$tables )
+        {
+            return $sql;
+        }
+
+        // Each SELECT is a part of its own, and so is what stands before the SELECT of an INSERT. Other
+        // parentheses, such as those of a function or a list, belong to the part around them.
+        $tokens = preg_split( '/([()]|\b(?:SELECT|UNION)\b)/i', $sql, -1, PREG_SPLIT_DELIM_CAPTURE );
+        $texts = array( '' );
+        $parents = array( null );
+        $partOf = array();
+        $open = array();
+        $part = 0;
+        foreach ( $tokens as $i => $token )
+        {
+            if ( $token === '(' )
+            {
+                $open[] = $part;
+            }
+            else if ( $token === ')' )
+            {
+                $part = $open ? array_pop( $open ) : $part;
+            }
+            else if ( strcasecmp( $token, 'SELECT' ) === 0 )
+            {
+                $texts[] = '';
+                $parents[] = $open ? end( $open ) : null;
+                $part = count( $texts ) - 1;
+            }
+            $partOf[$i] = $part;
+            $texts[$part] .= $token;
+        }
+
+        // The names a table has in each part
+        $names = array();
+        foreach ( $texts as $part => $text )
+        {
+            $names[$part] = array();
+            foreach ( $tables as $table => $columns )
+            {
+                preg_match_all( '/\b' . $table . '\b[`"]?(?:\s+(?:AS\s+)?[`"]?(\w+))?/i', $text, $matches, PREG_SET_ORDER );
+                foreach ( $matches as $match )
+                {
+                    $names[$part][$table] = $table;
+                    if ( isset( $match[1] ) )
+                    {
+                        $names[$part][ strtolower( $match[1] ) ] = $table;
+                    }
+                }
+            }
+        }
+
+        $all = array_unique( array_merge( ...array_values( $tables ) ) );
+        $pattern = '/(?:([`"]?)(\w+)\1\s*\.\s*)?[`"]?\b(' . implode( '|', $all ) . ')\b/i';
+        foreach ( $tokens as $i => $token )
+        {
+            $part = $partOf[$i];
+            $tokens[$i] = preg_replace_callback(
+                $pattern,
+                function ( $m ) use ( $part, $names, $parents, $tables, &$kept ) {
+                    $column = strtolower( $m[3] );
+                    $isKept = false;
+                    if ( $m[2] === '' )
+                    {
+                        foreach ( $names[$part] as $table )
+                        {
+                            $isKept = $isKept || in_array( $column, $tables[$table], true );
+                        }
+                    }
+                    else
+                    {
+                        // A SELECT can use the tables of those around it
+                        for ( $p = $part; $p !== null; $p = $parents[$p] )
+                        {
+                            $table = $names[$p][ strtolower( $m[2] ) ] ?? null;
+                            if ( $table !== null )
+                            {
+                                $isKept = in_array( $column, $tables[$table], true );
+                                break;
+                            }
+                        }
+                    }
+                    if ( !$isKept )
+                    {
+                        return $m[0];
+                    }
+                    $placeholder = "\x01" . count( $kept ) . "\x01";
+                    $kept[$placeholder] = $m[3];
+                    return substr( $m[0], 0, -strlen( $m[3] ) ) . $placeholder;
+                },
+                $token
+            );
+        }
+
+        return implode( '', $tokens );
     }
 
     /**

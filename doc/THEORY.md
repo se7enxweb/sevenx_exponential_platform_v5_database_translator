@@ -193,6 +193,11 @@ replacement cannot produce wrong results.
 
 Same word-boundary + longest-match + case-insensitive regex as Pass 1.
 
+**Exception.** `exp_class_translation` and `exp_content_translation` have one structure in both databases, as Exponential
+and the Platform both write the content languages from the 63rd on into them. Before pass 2, `hideKeptColumns()` puts
+placeholders in the place of their columns, and after the last pass the names come back. A column with a table name or
+an alias in front belongs to that table, one without belongs to the tables of its own `SELECT`.
+
 ### 3.3 Pass 3 — Table-qualified `version` renames
 
 **The problem**: The word `version` appears in many contexts in legacy SQL:
