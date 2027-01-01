@@ -47,6 +47,20 @@ $cases = array(
         => "SELECT content_type_id FROM ibexa_content_type_name WHERE content_type_status = 0",
     "SELECT * FROM ezcontentclass WHERE version = 1 AND identifier = 'version'"
         => "SELECT * FROM ibexa_content_type WHERE status = 1 AND identifier = 'version'",
+
+    // 'ezbinaryfile' and 'ezgmaplocation' name a table and a datatype: with the column of the datatypes it is the datatype
+    "INSERT INTO ezcontentobject_attribute ( id, version, data_type_string ) VALUES ( 7, 1, 'ezbinaryfile' )"
+        => "INSERT INTO ibexa_content_field ( id, version, data_type_string ) VALUES ( 7, 1, 'ibexa_binaryfile' )",
+    "UPDATE ezcontentobject_attribute SET data_type_string='ezgmaplocation', data_text='' WHERE id = 7 AND version = 2"
+        => "UPDATE ibexa_content_field SET data_type_string='ibexa_gmap_location', data_text='' WHERE id = 7 AND version = 2",
+    "SELECT id FROM ezcontentclass_attribute WHERE version = 0 AND data_type_string IN ( 'ezbinaryfile', 'ezgmaplocation', 'ezmedia', 'ezstring' )"
+        => "SELECT id FROM ibexa_content_type_field_definition WHERE status = 0 AND data_type_string IN ( 'ibexa_binaryfile', 'ibexa_gmap_location', 'ibexa_media', 'ibexa_string' )",
+    "SELECT filename FROM ezbinaryfile WHERE contentobject_attribute_id = 7"
+        => "SELECT filename FROM ibexa_binary_file WHERE contentobject_attribute_id = 7",
+    "SHOW TABLES LIKE 'ezbinaryfile'"
+        => "SHOW TABLES LIKE 'ibexa_binary_file'",
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ezgmaplocation'"
+        => "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ibexa_map_location'",
 );
 
 $failures = 0;
