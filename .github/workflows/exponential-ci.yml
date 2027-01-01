@@ -15,5 +15,7 @@ jobs:
           tools: composer
       - name: PHP lint
         run: find . -name '*.php' -not -name '*.ini.append.php' -not -name '*.ini.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Rewritten statements
+        run: php tests/sql_rewriter_test.php
       - name: composer validate
         run: composer validate --no-check-publish --no-check-lock

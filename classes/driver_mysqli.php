@@ -49,15 +49,20 @@ class QueryTranslatorDriverMySQLiDB extends eZMySQLiDB
     function arrayQuery( $sql, $params = array(), $server = false )
     {
         $sql    = QueryTranslatorSQLRewriter::rewriteSQL( $sql );
+        // The rows have the column under its new name: it is taken from them after the names are back
+        $column = QueryTranslatorSQLRewriter::takeRenamedColumn( $params );
         $result = parent::arrayQuery( $sql, $params, $server );
 
         if ( is_array( $result ) )
         {
             return array_map(
-                function ( $row ) {
-                    return is_array( $row )
-                        ? QueryTranslatorSQLRewriter::remapResultRow( $row )
-                        : $row;
+                function ( $row ) use ( $column ) {
+                    if ( !is_array( $row ) )
+                    {
+                        return $row;
+                    }
+                    $row = QueryTranslatorSQLRewriter::remapResultRow( $row );
+                    return $column === null ? $row : $row[$column];
                 },
                 $result
             );

@@ -103,6 +103,11 @@ Runs five passes over the SQL string in order:
 | 4 | Context-aware unqualified `\bversion\b` → `status` rename, only when SQL references a content-type table but not any version-number table | `preg_replace` guarded by `stripos` checks |
 | 5 | Datatype identifier value rewrites (`'ezstring'` → `'ibexa_string'` in quoted SQL literals) so `WHERE data_type_string = 'ezstring'` still finds the right rows | `str_ireplace` on `'ezXxx'` quoted literals |
 
+Columns of tables that have the same structure in both databases are left out of passes 2 to 4:
+`exp_class_translation` (`contentclass_id`, `contentclass_version`) and `exp_content_translation` (`version`). They hold
+the content languages from the 63rd on. In a statement with a renamed table next to them, only the columns of the renamed
+table change. `php tests/sql_rewriter_test.php` shows the statements.
+
 #### `remapResultRow( array $row ): array`
 
 Reverse-maps column names in a result row returned by `arrayQuery()`.  Because the
