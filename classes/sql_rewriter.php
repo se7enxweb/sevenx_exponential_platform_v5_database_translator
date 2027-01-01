@@ -576,6 +576,24 @@ class QueryTranslatorSQLRewriter
     }
 
     /**
+     * Removes the parameter "column" of arrayQuery() when a renamed column is asked for by its legacy name.
+     *
+     * @param  mixed       $params the parameters of arrayQuery()
+     * @return string|null the legacy name, null when the kernel can take the column from the row itself
+     */
+    public static function takeRenamedColumn( &$params )
+    {
+        $column = is_array( $params ) ? ( $params['column'] ?? null ) : null;
+        $renamed = [ 'contentclass_attribute_id', 'version' ];
+        if ( !is_string( $column ) || !( isset( self::$columnMap[$column] ) || in_array( $column, $renamed, true ) ) )
+        {
+            return null;
+        }
+        unset( $params['column'] );
+        return $column;
+    }
+
+    /**
      * Add legacy column-name aliases to a result row returned by arrayQuery().
      *
      * The legacy kernel reads result arrays by old column names (contentclass_id,

@@ -60,5 +60,19 @@ foreach ( $cases as $sql => $expected )
         echo "FAIL\n  statement: $sql\n  expected:  $expected\n  actual:    $actual\n";
     }
 }
-echo count( $cases ), ' statements, ', $failures, " failures\n";
+
+// arrayQuery() can return one column only. The rows have a renamed one under its new name.
+$columns = array( 'contentclass_id' => true, 'contentclassattribute_id' => true, 'contentclass_version' => true, 'version' => true, 'id' => false );
+foreach ( $columns as $column => $isTaken )
+{
+    $params = array( 'column' => $column, 'limit' => 5 );
+    $taken = QueryTranslatorSQLRewriter::takeRenamedColumn( $params );
+    if ( $taken !== ( $isTaken ? $column : null ) || isset( $params['column'] ) === $isTaken || $params['limit'] !== 5 )
+    {
+        ++$failures;
+        echo "FAIL\n  column: $column\n";
+    }
+}
+
+echo count( $cases ), ' statements, ', count( $columns ), ' columns, ', $failures, " failures\n";
 exit( $failures ? 1 : 0 );
