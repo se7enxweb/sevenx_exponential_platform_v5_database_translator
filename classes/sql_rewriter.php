@@ -316,6 +316,8 @@ class QueryTranslatorSQLRewriter
             return self::rewriteLiteral( self::rewriteCode( $sql ) );
         }
 
+        // 'ezbinaryfile' and 'ezgmaplocation' name a table and a datatype, with different names in the Platform.
+        $namesDatatype = stripos( $code, 'data_type_string' ) !== false;
         $code = self::rewriteCode( $code );
         if ( !$literals )
         {
@@ -324,7 +326,7 @@ class QueryTranslatorSQLRewriter
 
         return preg_replace_callback(
             '/\x00(\d+)\x00/',
-            function ( $m ) use ( $literals ) { return self::rewriteLiteral( $literals[ (int)$m[1] ] ); },
+            function ( $m ) use ( $literals, $namesDatatype ) { return self::rewriteLiteral( $literals[ (int)$m[1] ], $namesDatatype ); },
             $code
         );
     }
@@ -335,9 +337,10 @@ class QueryTranslatorSQLRewriter
      * content of a field among it, is left exactly as it is.
      *
      * @param  string $literal
+     * @param  bool   $namesDatatype the statement has the column of the datatypes: a name that is both is a datatype
      * @return string
      */
-    private static function rewriteLiteral( $literal )
+    private static function rewriteLiteral( $literal, $namesDatatype = false )
     {
         if ( strlen( $literal ) < 2 || $literal[0] !== "'" || substr( $literal, -1 ) !== "'" )
         {
@@ -349,11 +352,11 @@ class QueryTranslatorSQLRewriter
             return $literal;
         }
         $inner = substr( $literal, 1, -1 );
-        if ( isset( self::$tableMap[ $inner ] ) )
+        $lower = strtolower( $inner );
+        if ( isset( self::$tableMap[ $inner ] ) && !( $namesDatatype && isset( self::$datatypeMap[ $lower ] ) ) )
         {
             return "'" . self::$tableMap[ $inner ] . "'";
         }
-        $lower = strtolower( $inner );
         if ( isset( self::$datatypeMap[ $lower ] ) )
         {
             return "'" . self::$datatypeMap[ $lower ] . "'";
