@@ -103,6 +103,11 @@ Runs five passes over the SQL string in order:
 | 4 | Context-aware unqualified `\bversion\b` → `status` rename, only when SQL references a content-type table but not any version-number table | `preg_replace` guarded by `stripos` checks |
 | 5 | Datatype identifier value rewrites (`'ezstring'` → `'ibexa_string'` in quoted SQL literals) so `WHERE data_type_string = 'ezstring'` still finds the right rows | `str_ireplace` on `'ezXxx'` quoted literals |
 
+Two names are both a table and a datatype, and the Platform has different names for the two: `ezbinaryfile` (table
+`ibexa_binary_file`, datatype `ibexa_binaryfile`) and `ezgmaplocation` (table `ibexa_map_location`, datatype
+`ibexa_gmap_location`). In a statement with the column `data_type_string` such a value is the datatype, in every other
+statement the table.
+
 Columns of tables that have the same structure in both databases are left out of passes 2 to 4:
 `exp_class_translation` (`contentclass_id`, `contentclass_version`) and `exp_content_translation` (`version`). They hold
 the content languages from the 63rd on. In a statement with a renamed table next to them, only the columns of the renamed
@@ -142,6 +147,41 @@ Overrides:
 - `arrayQuery()` — remaps result row column names.  `eZPostgreSQLDB::arrayQuery()`
   calls `$this->query()` internally (same pattern as MySQL), so SQL is already
   rewritten there; `arrayQuery()` is overridden only for result-row remapping.
+
+---
+
+## Repairing file and map fields written by 1.0.0 to 1.0.3
+
+Up to version 1.0.3 the extension stored the name of the table instead of the name of the datatype when Exponential saved
+a file field (`ezbinaryfile`) or a map field (`ezgmaplocation`). Exponential and the Platform do not know these names: the
+field is missing in the edit form, and the Platform does not load an object published this way. Version 1.0.4 writes the
+right names. Rows that are already wrong have to be repaired once.
+
+1. Install version 1.0.4 or later first. Before that, every edit writes wrong names again.
+2. Back up the database.
+3. Count the wrong rows. If both lists are empty, there is nothing to repair.
+
+   ```sql
+   SELECT data_type_string, COUNT(*) FROM ibexa_content_field
+    WHERE data_type_string IN ('ibexa_binary_file', 'ibexa_map_location') GROUP BY data_type_string;
+   SELECT data_type_string, COUNT(*) FROM ibexa_content_type_field_definition
+    WHERE data_type_string IN ('ibexa_binary_file', 'ibexa_map_location') GROUP BY data_type_string;
+   ```
+
+4. Repair them, then clear the caches of Exponential and of the Platform.
+
+   ```sql
+   UPDATE ibexa_content_field SET data_type_string = 'ibexa_binaryfile' WHERE data_type_string = 'ibexa_binary_file';
+   UPDATE ibexa_content_field SET data_type_string = 'ibexa_gmap_location' WHERE data_type_string = 'ibexa_map_location';
+   UPDATE ibexa_content_type_field_definition SET data_type_string = 'ibexa_binaryfile' WHERE data_type_string = 'ibexa_binary_file';
+   UPDATE ibexa_content_type_field_definition SET data_type_string = 'ibexa_gmap_location' WHERE data_type_string = 'ibexa_map_location';
+   ```
+
+Files and places stored before stay as they are. An object that was published without its file or place opens again after
+the repair; add the file or place there.
+
+If Exponential reports a possible edit conflict when you edit such an object, an unfinished version is left over. Choose
+"Edit selected" or "New draft"; after the repair both work, and nothing has to be deleted.
 
 ---
 
